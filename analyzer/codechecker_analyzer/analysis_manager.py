@@ -313,6 +313,20 @@ def handle_reproducer(source_analyzer, rh, zip_file, actions_map):
         if os.path.exists(compiler_info_file):
             archive.write(compiler_info_file, "compiler_info.json")
 
+        if isinstance(source_analyzer, ClangSA) and \
+                source_analyzer.is_ctu_available() and \
+                source_analyzer.is_ctu_enabled():
+            # No .ast files: only the clang that wrote them can read them.
+            ctu_dir = source_analyzer.get_ctu_dir()
+            index_files = [ClangSA.ctu_mapping()[1]]
+            if source_analyzer.config_handler.ctu_on_demand:
+                index_files.append('invocation-list.yml')
+            for name in filter(None, index_files):
+                path = os.path.join(ctu_dir, name)
+                if os.path.isfile(path):
+                    archive.write(path, os.path.join('ctu-dir', name),
+                                  zipfile.ZIP_DEFLATED)
+
     LOG.debug("ZIP file written at '%s'", zip_file)
 
 

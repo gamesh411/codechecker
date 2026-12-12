@@ -636,11 +636,17 @@ The `zip` file has the following internal structure
 ├── build-action #the original compilation command
 ├── compilation_database.json #compliation database part of the failing analysis
 ├── compiler_info.json #configuration of the original compiler used
+├── ctu-dir #CTU index (externalDefMap.txt, invocation-list.yml) of CTU analyses
 ├── return-code #return code of the anlaysis command
 ├── sources-root #all source files needed to reproduce the analysis
 ├── stderr # standard error output of the analysis
 └── stdout # standard outpout of the analysis
 ```
+
+To rerun a failed CTU analysis, regenerate the `.ast` files listed in
+`ctu-dir/externalDefMap.txt` with the analyzer's clang (`-emit-ast`), and point
+`ctu-dir` (and `ctu-invocation-list` in on-demand mode) in `analyzer-command`
+to the extracted `ctu-dir`.
 
 The analysis may have failed due to the following reasons:
 * C/C++ standard non-compliance. Clang requires more strict compliance to the C/C++ standard than gcc. Please review your source code for any indicated non-compliances. Check the stderr and stdout files to find more information about the details of the error.

@@ -190,6 +190,11 @@ class TestCtuFailure(unittest.TestCase):
             check_source_in_archive("main.c")
             check_source_in_archive("lib.c")
 
+            self.assertRegex(
+                archive.read("ctu-dir/externalDefMap.txt").decode(),
+                r" ast/.*lib\.c\.ast\n")
+            self.assertNotIn("ctu-dir/invocation-list.yml", files)
+
     @skipUnlessCTUCapable
     @skipUnlessCTUDisplayCapable
     def test_ctu_failure_zip_without_build_compiler(self):
@@ -275,6 +280,10 @@ class TestCtuFailure(unittest.TestCase):
 
             check_source_in_archive("main.c")
             check_source_in_archive("lib.c")
+
+            self.assertIn("lib.c", archive.read(
+                "ctu-dir/invocation-list.yml").decode())
+            self.assertIn("ctu-dir/externalDefMap.txt", files)
 
     @skipUnlessCTUCapable
     @skipUnlessCTUDisplayCapable
