@@ -62,6 +62,27 @@ class TUCollectorTest(unittest.TestCase):
 
         self.assertIn('compilation_database.json', files)
 
+    def test_dependency_command(self):
+        action: tu_collector.CompileAction = {
+            'directory': self._test_proj_dir,
+            'command': '/nonexistent/compiler -o /dev/null main.c',
+            'file': 'main.c'}
+
+        with tempfile.NamedTemporaryFile(suffix='.zip') as zip_file:
+            tu_collector.zip_tu_files(
+                zip_file.name, [action],
+                dependency_command=lambda _: ['gcc', '-c', 'main.c'])
+
+            with zipfile.ZipFile(zip_file.name) as archive:
+                files = archive.namelist()
+                stored_db = json.loads(
+                    archive.read('compilation_database.json'))
+
+        self.assertNotIn('no-sources', files)
+        self.assertTrue(any(
+            [path.endswith(os.path.join('/', 'main.c')) for path in files]))
+        self.assertEqual(stored_db, [action])
+
     def test_ctu_collection(self):
         with tempfile.TemporaryDirectory() as ctu_deps_dir:
             ctu_action = next(filter(lambda ba: ba['file'] == 'ctu.cpp',

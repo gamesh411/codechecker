@@ -32,6 +32,7 @@ from codechecker_statistics_collector.collectors.special_return_value import \
 from . import gcc_toolchain
 
 from .analyzers import analyzer_types
+from .analyzers.clangsa import ctu_triple_arch
 from .analyzers.clangsa.analyzer import ClangSA
 from .analyzers.config_handler import CheckerState
 from tu_collector import tu_collector
@@ -252,6 +253,7 @@ def handle_reproducer(source_analyzer, rh, zip_file, actions_map):
         'file': action.source,
         'command': action.original_command,
         'directory': action.directory}]
+    build_actions = {action.source: action}
 
     for of in other_files:
         mentioned_file = os.path.abspath(os.path.join(action.directory, of))
@@ -262,10 +264,25 @@ def handle_reproducer(source_analyzer, rh, zip_file, actions_map):
                 'file': mentioned_file_action.source,
                 'command': mentioned_file_action.original_command,
                 'directory': mentioned_file_action.directory})
+            build_actions[mentioned_file_action.source] = mentioned_file_action
         else:
             LOG.debug("Could not find %s in build actions.", key)
 
-    tu_collector.zip_tu_files(zip_file, buildactions)
+    # List what the analyzer read, not what the build compiler would.
+    def analyzer_command(compile_action):
+        build_action = build_actions[compile_action['file']]
+        # The toolchain gcc pass would reject clang-only arguments.
+        if gcc_toolchain.toolchain_in_args(build_action.analyzer_options):
+            return shlex.split(compile_action['command'])
+        return ctu_triple_arch.get_compile_command(
+            build_action, source_analyzer.config_handler,
+            build_action.source) + ['-D__clang_analyzer__']
+
+    # Other analyzers' extra arguments are not compiler flags.
+    tu_collector.zip_tu_files(
+        zip_file, buildactions,
+        dependency_command=analyzer_command
+        if isinstance(source_analyzer, ClangSA) else None)
 
     # TODO: What about the dependencies of the other_files?
     tu_collector.add_sources_to_zip(

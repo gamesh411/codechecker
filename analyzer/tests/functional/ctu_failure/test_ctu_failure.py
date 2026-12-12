@@ -192,6 +192,42 @@ class TestCtuFailure(unittest.TestCase):
 
     @skipUnlessCTUCapable
     @skipUnlessCTUDisplayCapable
+    def test_ctu_failure_zip_without_build_compiler(self):
+        """ The failure zip must not need the build compiler. """
+        self.__set_up_test_dir('ctu_failure')
+
+        with open(self.buildlog, encoding="utf-8", errors="ignore") as f:
+            build_json = json.load(f)
+        for command in build_json:
+            command['command'] = \
+                f"/nonexistent/bin/clang -c {command['file']}"
+        with open(self.buildlog, 'w', encoding="utf-8", errors="ignore") as f:
+            json.dump(build_json, f)
+
+        _, result = self.__do_ctu_all(
+            on_demand=False, extra_args=["--saargs", "./ctu_failure.saargs"])
+        self.assertEqual(result, 3, "Analyzer survived the failure.")
+
+        failed_dir = os.path.join(self.report_dir, "failed")
+        failed_files = os.listdir(failed_dir)
+        self.assertEqual(len(failed_files), 1)
+        self.assertIn("main.c", failed_files[0])
+
+        with zipfile.ZipFile(os.path.join(failed_dir, failed_files[0])) \
+                as archive:
+            files = archive.namelist()
+            stored_db = json.loads(archive.read('compilation_database.json'))
+
+        self.assertNotIn("no-sources", files)
+        self.assertIn(os.path.join("sources-root",
+                                   self.test_dir.lstrip('/'), "main.c"),
+                      files)
+        self.assertEqual(
+            {action['command'] for action in stored_db},
+            {action['command'] for action in build_json})
+
+    @skipUnlessCTUCapable
+    @skipUnlessCTUDisplayCapable
     @skipUnlessCTUOnDemandCapable
     def test_ctu_on_demand_failure_zip(self):
         """ Test the failure zip contains the source of imported TU when using

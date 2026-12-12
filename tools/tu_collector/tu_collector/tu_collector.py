@@ -32,7 +32,7 @@ from multiprocessing import Pool
 from shutil import which
 
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import Callable, Iterable, Iterator
 
 if sys.version_info >= (3, 8):
     from typing import TypedDict  # pylint: disable=no-name-in-module
@@ -424,7 +424,8 @@ def zip_tu_files(
     compilation_db: str | CompilationDB,
     file_filter='*',
     write_mode='w',
-    ctu_deps_dir: str | None = None
+    ctu_deps_dir: str | None = None,
+    dependency_command: Callable[[CompileAction], list[str]] | None = None
 ):
     """
     Collects all files to a zip file which are required for the compilation of
@@ -452,6 +453,8 @@ def zip_tu_files(
                     database in the first argument which contains the build
                     commands of these files otherwise the files of this folder
                     can't be identified.
+    dependency_command -- Returns the command to list a build action's files
+                          with, instead of the action's own command.
     """
     if isinstance(compilation_db, str):
         with open(compilation_db, encoding="utf-8", errors="ignore") as f:
@@ -480,7 +483,8 @@ def zip_tu_files(
 
     for buildaction in filtered_compilation_database:
         files, err = get_dependent_headers(
-            buildaction['command'],
+            dependency_command(buildaction) if dependency_command
+            else buildaction['command'],
             buildaction['directory'])
 
         tu_files |= files
